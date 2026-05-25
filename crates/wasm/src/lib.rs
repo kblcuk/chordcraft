@@ -7,6 +7,8 @@ use chordcraft_core::{
 	Chord, ConfigurableInstrument, Fingering, Guitar, Instrument, PlayingContext, Ukulele,
 	analyzer::{ChordMatch, analyze_fingering},
 	chord::VoicingType,
+	fingering::StringState,
+	fret_plan::{FretGroup, FretPlan},
 	generator::{GeneratorOptions, ScoredFingering, generate_fingerings},
 	progression::{ProgressionOptions, ProgressionSequence, generate_progression},
 };
@@ -359,6 +361,64 @@ pub struct JsInstrumentInfo {
 	pub string_names: Vec<String>,
 }
 
+/// One position in a parsed fingering. `fret == -1` denotes a muted string;
+/// `fret == 0` is open; positive values are fretted positions.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPosition {
+	pub string: usize,
+	pub fret: i32,
+}
+
+/// One finger's work in the laid-out chord plan (mirrors `FretGroup`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsFretGroup {
+	pub fret: u8,
+	pub strings: Vec<usize>,
+	pub is_barre: bool,
+	pub thumb_string: Option<usize>,
+}
+
+/// Layout plan for a tab notation: parsed positions plus finger-grouping
+/// decisions. Returned by [`fingering_plan`] for diagram rendering.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsFingeringPlan {
+	pub positions: Vec<JsPosition>,
+	pub groups: Vec<JsFretGroup>,
+}
+
+fn fret_group_to_js(g: &FretGroup) -> JsFretGroup {
+	JsFretGroup {
+		fret: g.fret,
+		strings: g.strings.clone(),
+		is_barre: g.is_barre,
+		thumb_string: g.thumb_string,
+	}
+}
+
+fn fingering_to_positions(f: &Fingering) -> Vec<JsPosition> {
+	f.strings()
+		.iter()
+		.enumerate()
+		.map(|(i, s)| JsPosition {
+			string: i,
+			fret: match s {
+				StringState::Muted => -1,
+				StringState::Fretted(n) => *n as i32,
+			},
+		})
+		.collect()
+}
+
+fn plan_to_js(plan: &FretPlan, fingering: &Fingering) -> JsFingeringPlan {
+	JsFingeringPlan {
+		positions: fingering_to_positions(fingering),
+		groups: plan.groups.iter().map(fret_group_to_js).collect(),
+	}
+}
+
 // ============================================================================
 // WASM Exports
 // ============================================================================
@@ -392,6 +452,34 @@ pub fn get_instrument_info(instrument_type: JsValue) -> Result<JsValue, JsValue>
 	});
 
 	serde_wasm_bindgen::to_value(&info)
+		.map_err(|e| JsValue::from_str(&format!("Serialization error: {e}")))
+}
+
+/// Parse a tab notation and produce its diagram layout plan.
+///
+/// Returns parsed string positions plus the fret-by-fret finger grouping
+/// (barres, mini-barres, thumb wraps). The Svelte diagram consumes this
+/// directly so the layout heuristics live in core Rust, not in the client.
+/// All supported instruments share the human hand's 4-finger budget.
+///
+/// # Arguments
+/// * `tab` - Tab notation (e.g., "x32010", "133211", "x(10)(12)(12)(11)x")
+///
+/// # Example (JavaScript)
+/// ```javascript
+/// const plan = fingeringPlan("133211");
+/// plan.positions; // [{string:0, fret:1}, ...]
+/// plan.groups;    // [{fret:1, strings:[0,4,5], isBarre:true, thumbString:null}, ...]
+/// ```
+#[wasm_bindgen(js_name = fingeringPlan)]
+pub fn fingering_plan(tab: &str) -> Result<JsValue, JsValue> {
+	let fingering = Fingering::parse(tab)
+		.map_err(|e| JsValue::from_str(&format!("Invalid tab notation: {e}")))?;
+
+	let plan = fingering.fret_plan(4);
+	let js_plan = plan_to_js(&plan, &fingering);
+
+	serde_wasm_bindgen::to_value(&js_plan)
 		.map_err(|e| JsValue::from_str(&format!("Serialization error: {e}")))
 }
 

@@ -5,6 +5,7 @@
 
 import init, {
 	analyzeChord as wasmAnalyzeChord,
+	fingeringPlan as wasmFingeringPlan,
 	findFingerings as wasmFindFingerings,
 	generateProgression as wasmGenerateProgression,
 	getInstrumentInfo as wasmGetInstrumentInfo,
@@ -32,6 +33,26 @@ export type Instrument =
 export interface InstrumentInfo {
 	stringCount: number;
 	stringNames: string[];
+}
+
+/** One position from a parsed tab. `fret === -1` for muted, `0` for open. */
+export interface Position {
+	string: number;
+	fret: number;
+}
+
+/** One finger's work in a chord layout. */
+export interface FretGroup {
+	fret: number;
+	strings: number[];
+	isBarre: boolean;
+	thumbString?: number | null;
+}
+
+/** Complete diagram layout for a tab notation. */
+export interface FingeringPlan {
+	positions: Position[];
+	groups: FretGroup[];
 }
 
 export interface ScoredFingering {
@@ -304,6 +325,16 @@ export async function analyzeChord(
 		console.error('Error analyzing chord:', error);
 		throw new Error(`Failed to analyze "${tabNotation}": ${error}`);
 	}
+}
+
+/**
+ * Compute the diagram layout plan for a tab notation (sync — caller must have
+ * initialized WASM already, which is the case wherever fingering data is being
+ * displayed since the data itself came through an initialized WASM call).
+ */
+export function fingeringPlan(tab: string): FingeringPlan {
+	const result = wasmFingeringPlan(tab) as FingeringPlan;
+	return result;
 }
 
 /**

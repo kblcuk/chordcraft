@@ -10,12 +10,13 @@
 	 * Workshop Warmth Design - styled like a vintage chord chart
 	 */
 
+	import { fingeringPlan, type FretGroup, type Position } from '$lib/wasm';
 	import {
-		VISIBLE_FRETS,
+		COLORS,
 		DIMENSIONS,
 		MARGIN_BOTTOM,
 		MARGIN_SIDE,
-		COLORS,
+		VISIBLE_FRETS,
 	} from '$lib/utils/fretboard-constants';
 
 	// ============================================================================
@@ -42,15 +43,12 @@
 	// Types
 	// ============================================================================
 
-	interface Position {
-		string: number; // 0-based index (0 = lowest pitched string)
-		fret: number; // 0 = open, 1-24 = fretted, -1 = muted
-	}
+	type FingerLabel = number | 'T';
 
 	interface FingerPosition extends Position {
 		note: string;
 		isRoot: boolean;
-		fingerNumber?: number;
+		fingerNumber?: FingerLabel;
 	}
 
 	interface Barre {
@@ -74,155 +72,136 @@
 	// ============================================================================
 
 	/**
-	 * Parse tab notation into positions
-	 *
-	 * Supports multiple formats:
-	 * - Simple: "x32010" (single digit frets)
-	 * - Parentheses: "x(10)(12)9(11)x" (multi-digit frets in parens)
-	 * - With separators: "x-3-2-0-1-0" or "x 3 2 0 1 0"
-	 *
-	 * Format matches Rust backend implementation.
+	 * Pull positions + fret groups from the Rust core (via WASM). Layout heuristics
+	 * — barre detection, mini-barre partitioning, thumb wraps, anchor-force — live
+	 * there so the diagram and the generator's playability scoring stay in sync.
+	 * Empty / muted-only / open-only tabs produce empty groups.
 	 */
-	const parseTab = (tab: string, maxStrings: number): Position[] => {
+	const planFingering = (tab: string): { positions: Position[]; groups: FretGroup[] } => {
 		const trimmed = tab.trim();
-		if (!trimmed) return [];
-
-		const positions: Position[] = [];
-		let i = 0;
-		let stringIndex = 0;
-
-		while (i < trimmed.length && stringIndex < maxStrings) {
-			const char = trimmed[i];
-
-			// Muted string
-			if (char === 'x' || char === 'X') {
-				positions.push({ string: stringIndex, fret: -1 });
-				stringIndex++;
-				i++;
-			}
-			// Multi-digit fret in parentheses
-			else if (char === '(') {
-				const closeIndex = trimmed.indexOf(')', i);
-				if (closeIndex === -1) break; // Invalid format
-
-				const numStr = trimmed.substring(i + 1, closeIndex);
-				const fret = parseInt(numStr, 10);
-
-				if (!isNaN(fret)) {
-					positions.push({ string: stringIndex, fret });
-					stringIndex++;
-				}
-				i = closeIndex + 1;
-			}
-			// Single digit fret (0-9)
-			else if (char >= '0' && char <= '9') {
-				const fret = parseInt(char, 10);
-				positions.push({ string: stringIndex, fret });
-				stringIndex++;
-				i++;
-			}
-			// Separators (space, dash, comma) - skip
-			else if (char === ' ' || char === '-' || char === ',') {
-				i++;
-			}
-			// Invalid character - skip
-			else {
-				i++;
-			}
+		if (!trimmed) return { positions: [], groups: [] };
+		try {
+			const plan = fingeringPlan(trimmed);
+			return { positions: plan.positions, groups: plan.groups };
+		} catch {
+			// Malformed tabs — render an empty diagram rather than crashing.
+			return { positions: [], groups: [] };
 		}
-
-		return positions;
 	};
 
 	/**
-	 * Filter to fretted positions (fret > 0)
-	 */
-	const getFrettedPositions = (positions: Position[]): Position[] =>
-		positions.filter((p) => p.fret > 0);
-
-	/**
-	 * Calculate the fret range to display
+	 * Pick the visible fret window based on which positions are fretted.
 	 */
 	const calculateFretRange = (positions: Position[]): [number, number] => {
-		const fretted = getFrettedPositions(positions);
-
-		if (fretted.length === 0) {
-			return [0, VISIBLE_FRETS];
-		}
-
-		const frets = fretted.map((p) => p.fret);
+		const frets = positions.filter((p) => p.fret > 0).map((p) => p.fret);
+		if (frets.length === 0) return [0, VISIBLE_FRETS];
 		const minFret = Math.min(...frets);
 		const maxFret = Math.max(...frets);
-
 		return maxFret <= VISIBLE_FRETS
 			? [0, VISIBLE_FRETS]
 			: [Math.max(1, minFret - 1), Math.max(1, minFret - 1) + VISIBLE_FRETS];
 	};
 
 	/**
-	 * Group positions by fret number
+	 * Pick `count` consecutive unallocated fingers around `natural`.
+	 *
+	 * Tries windows including `natural` first, sliding from natural toward lower
+	 * fingers (so a 2-finger pick for natural=4 yields [3,4] rather than spilling
+	 * outside [1..4]). Falls back to any unallocated fingers if no contiguous
+	 * window fits.
 	 */
-	const groupByFret = (positions: Position[]): Map<number, number[]> =>
-		positions.reduce((acc, pos) => {
-			const strings = acc.get(pos.fret) || [];
-			acc.set(pos.fret, [...strings, pos.string]);
-			return acc;
-		}, new Map<number, number[]>());
-
-	/**
-	 * Check if a barre is continuous (no gaps)
-	 */
-	const isContinuousBarre = (
-		positions: Position[],
-		fret: number,
-		fromString: number,
-		toString: number
-	): boolean =>
-		Array.from({ length: toString - fromString + 1 }, (_, i) => fromString + i).every((s) => {
-			const pos = positions.find((p) => p.string === s);
-			return !pos || pos.fret === fret || pos.fret === -1;
-		});
-
-	/**
-	 * Detect barre chords (functional style)
-	 */
-	const detectBarres = (positions: Position[]): Barre[] => {
-		const fretted = getFrettedPositions(positions);
-		const byFret = groupByFret(fretted);
-
-		return Array.from(byFret.entries())
-			.filter(([, strings]) => strings.length >= 2)
-			.map(([fret, strings]) => {
-				const sorted = [...strings].sort((a, b) => a - b);
-				return {
-					fret,
-					fromString: sorted[0],
-					toString: sorted[sorted.length - 1],
-				};
-			})
-			.filter(
-				(barre) =>
-					barre.toString - barre.fromString >= 1 &&
-					isContinuousBarre(positions, barre.fret, barre.fromString, barre.toString)
-			);
+	const pickFingers = (natural: number, count: number, allocated: number[]): number[] => {
+		if (count === 0) return [];
+		const tryWindow = (start: number): number[] | null => {
+			if (start < 1 || start + count - 1 > 4) return null;
+			const window: number[] = [];
+			for (let f = start; f < start + count; f++) {
+				if (allocated.includes(f)) return null;
+				window.push(f);
+			}
+			return window;
+		};
+		for (let start = natural; start >= 1; start--) {
+			const w = tryWindow(start);
+			if (w) return w;
+		}
+		for (let start = natural + 1; start <= 4; start++) {
+			const w = tryWindow(start);
+			if (w) return w;
+		}
+		const fallback: number[] = [];
+		for (let f = 1; f <= 4 && fallback.length < count; f++) {
+			if (!allocated.includes(f)) fallback.push(f);
+		}
+		return fallback;
 	};
 
 	/**
-	 * Assign finger numbers (1-4) based on fret order
+	 * Assign finger numbers using a finger-per-fret model.
+	 *
+	 * Each finger has a natural fret distance from the anchor (finger 1 sits at the
+	 * anchor; 2 covers +1; 3 covers +2; 4 covers +3). For a chord that uses some
+	 * but not all of those frets — e.g. 575558 with notes at frets 5, 7, 8 — we
+	 * want to *skip* the unused finger rather than packing sequentially. So fret 7
+	 * goes to finger 3 (its natural) and fret 8 to finger 4, leaving finger 2 idle.
+	 *
+	 * Allocation processes frets highest-to-lowest so the furthest reach picks its
+	 * natural finger first. Lower frets settle for what remains — this is how
+	 * 875558 lands at 3-2-1-1-1-4: fret 8 grabs [3,4] for its two strings, forcing
+	 * fret 7 down to finger 2.
+	 *
+	 * Within a fret, strings are assigned ascending against the allocated fingers
+	 * (sorted ascending), so a mini-barre or single low-string slot takes the
+	 * lower-numbered finger of the fret's window.
 	 */
-	const assignFingerNumbers = (positions: Position[]): Map<string, number> => {
-		const fretted = getFrettedPositions(positions);
-		const uniqueFrets = [...new Set(fretted.map((p) => p.fret))].sort((a, b) => a - b);
+	const assignFingerNumbers = (groups: FretGroup[]): Map<string, FingerLabel> => {
+		if (groups.length === 0) return new Map();
+		const anchorFret = Math.min(...groups.map((g) => g.fret));
 
-		return new Map(
-			uniqueFrets.flatMap((fret, index) =>
-				fretted
-					.filter((p) => p.fret === fret)
-					.map(
-						(p) => [`${p.string}-${p.fret}`, Math.min(index + 1, 4)] as [string, number]
-					)
-			)
-		);
+		const fretCounts: Record<number, number> = {};
+		for (const g of groups) {
+			const need = g.isBarre ? 1 : g.strings.length - (g.thumbString != null ? 1 : 0);
+			fretCounts[g.fret] = (fretCounts[g.fret] ?? 0) + need;
+		}
+
+		const fretToFingers: Record<number, number[]> = {};
+		const allocated: number[] = [];
+		const fretsHighFirst = Object.keys(fretCounts)
+			.map(Number)
+			.sort((a, b) => b - a);
+		for (const fret of fretsHighFirst) {
+			const count = fretCounts[fret] ?? 0;
+			if (count === 0) continue;
+			const natural = Math.min(Math.max(1 + (fret - anchorFret), 1), 4);
+			const fingers = pickFingers(natural, count, allocated);
+			fretToFingers[fret] = [...fingers].sort((a, b) => a - b);
+			allocated.push(...fingers);
+		}
+
+		const cursor: Record<number, number> = {};
+		const entries: [string, FingerLabel][] = [];
+		for (const g of groups) {
+			const fingers = fretToFingers[g.fret] ?? [];
+			const c = cursor[g.fret] ?? 0;
+			if (g.isBarre) {
+				const f = fingers[c];
+				for (const s of g.strings) entries.push([`${s}-${g.fret}`, f]);
+				cursor[g.fret] = c + 1;
+			} else {
+				let localC = c;
+				for (const s of g.strings) {
+					if (s === g.thumbString) {
+						entries.push([`${s}-${g.fret}`, 'T']);
+					} else {
+						entries.push([`${s}-${g.fret}`, fingers[localC]]);
+						localC++;
+					}
+				}
+				cursor[g.fret] = localC;
+			}
+		}
+
+		return new Map(entries);
 	};
 
 	/**
@@ -232,7 +211,7 @@
 		positions: Position[],
 		notes: string[],
 		rootNote: string,
-		fingerNumbers: Map<string, number>
+		fingerNumbers: Map<string, FingerLabel>
 	): FingerPosition[] =>
 		positions
 			.map((pos, index) => ({
@@ -265,11 +244,21 @@
 	// Reactive Computations
 	// ============================================================================
 
-	let positions = $derived(parseTab(tab, stringCount));
+	let plan = $derived(planFingering(tab));
+	let positions = $derived(plan.positions);
+	let fretGroups = $derived(plan.groups);
 	let [minFret] = $derived(calculateFretRange(positions));
 	let isHighPosition = $derived(minFret > 0);
-	let barres = $derived(detectBarres(positions));
-	let fingerNumbers = $derived(assignFingerNumbers(positions));
+	let barres = $derived<Barre[]>(
+		fretGroups
+			.filter((g) => g.isBarre)
+			.map((g) => ({
+				fret: g.fret,
+				fromString: g.strings[0],
+				toString: g.strings[g.strings.length - 1],
+			}))
+	);
+	let fingerNumbers = $derived(assignFingerNumbers(fretGroups));
 	let fingerPositions = $derived(buildFingerPositions(positions, notes, rootNote, fingerNumbers));
 	let getPosition = $derived(getCoordinates(minFret, marginTop));
 	let getFretYPos = $derived(getFretY(minFret, marginTop));

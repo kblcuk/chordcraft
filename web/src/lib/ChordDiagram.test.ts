@@ -3,8 +3,8 @@
  * Focus: User-facing behavior and rendering
  */
 
-import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
 import ChordDiagram from './ChordDiagram.svelte';
 
 describe('ChordDiagram - User Experience', () => {
@@ -565,6 +565,241 @@ describe('ChordDiagram - User Experience', () => {
 			const textElements = container.querySelectorAll('text');
 			// String names should be rendered (among other text elements)
 			expect(textElements.length).toBeGreaterThan(0);
+		});
+	});
+
+	describe('Barre Detection & Finger Assignment', () => {
+		const getBarreLines = (container: HTMLElement) =>
+			Array.from(container.querySelectorAll('line')).filter(
+				(l) => l.getAttribute('stroke') === 'var(--diagram-barre)'
+			);
+
+		const getFingerNumbers = (container: HTMLElement): string[] =>
+			Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4]$/.test(s));
+
+		it('renders F-barre as 134211 with one anchor barre, no finger-3 mini-barre (133211)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '133211',
+					notes: ['F', 'C', 'F', 'A', 'C', 'F'],
+					rootNote: 'F',
+				},
+			});
+
+			// Only the fret-1 anchor barre is drawn. Fret 3 [strings 1,2] does not reach the
+			// high-pitch edge (strings 3..5 are fretted, not muted), so it stays as separate
+			// fingers — matching how players actually finger 134211.
+			expect(getBarreLines(container).length).toBe(1);
+
+			// 134211: strings 0/4/5 → finger 1 (barre); string 3 → 2; string 1 → 3; string 2 → 4.
+			const fingers = getFingerNumbers(container);
+			expect(fingers.length).toBe(6);
+			expect(fingers.filter((n) => n === '1').length).toBe(3);
+			expect(fingers.filter((n) => n === '2').length).toBe(1);
+			expect(fingers.filter((n) => n === '3').length).toBe(1);
+			expect(fingers.filter((n) => n === '4').length).toBe(1);
+		});
+
+		it('uses thumb on A when low-E is muted, giving xT3041 (x35053)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: 'x35053',
+					notes: ['C', 'G', 'G', 'E', 'G'],
+					rootNote: 'C',
+				},
+			});
+
+			// No barres: the open G blocks both fret-3 and fret-5 spans.
+			expect(getBarreLines(container).length).toBe(0);
+
+			// Fret 3 [strings 1, 5] spans 5 strings, and low-E is muted — so the thumb
+			// wraps to the A string. The hand anchors on the high-pitch side with finger 1
+			// on high-e, and reaches across with ring/pinky (3, 4) at fret 5 — middle
+			// finger can't reach in this rotated position. Resulting fingering: xT3041.
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels.filter((l) => l === 'T').length).toBe(1);
+			expect(new Set(labels)).toEqual(new Set(['T', '1', '3', '4']));
+			expect(labels).not.toContain('2');
+		});
+
+		it('assigns distinct fingers 3 and 4 on the G-shape stretch — NO thumb (875558)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '875558',
+					notes: ['C', 'E', 'G', 'C', 'E', 'G'],
+					rootNote: 'C',
+				},
+			});
+
+			// The barre at fret 5 anchors the hand below fret 8, so the thumb can't wrap
+			// 3 frets ahead to fret 8. Strings 0 and 5 at fret 8 stay as separate fingers
+			// 3 and 4 (the standard, if difficult, G-shape barre fingering).
+			expect(getBarreLines(container).length).toBe(1);
+
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels).not.toContain('T');
+			expect(labels.filter((l) => l === '1').length).toBe(3); // barre at fret 5
+			expect(labels.filter((l) => l === '3').length).toBe(1);
+			expect(labels.filter((l) => l === '4').length).toBe(1);
+		});
+
+		it('barres only the anchor fret on A-shape C, fingers 2/3/4 above (x35553)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: 'x35553',
+					notes: ['C', 'G', 'C', 'E', 'G'],
+					rootNote: 'C',
+				},
+			});
+
+			// Fret 3 [strings 1,5] reaches the high-pitch edge → barre with finger 1.
+			// Fret 5 [strings 2,3,4] does NOT reach the edge (string 5 is fretted at 3,
+			// not muted) → separate fingers 2/3/4 rather than a finger-3 mini-barre.
+			expect(getBarreLines(container).length).toBe(1);
+
+			const fingers = getFingerNumbers(container);
+			expect(fingers.length).toBe(5);
+			expect(fingers.filter((n) => n === '1').length).toBe(2);
+			expect(new Set(fingers)).toEqual(new Set(['1', '2', '3', '4']));
+		});
+
+		it('renders low-E as thumb (T) on unrealistic same-fret stretches (8(10)(10)080)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '8(10)(10)080',
+					notes: ['C', 'G', 'C', 'G', 'G', 'E'],
+					rootNote: 'C',
+				},
+			});
+
+			// String 0 (low E) at fret 8 sits 4 strings away from the other fret-8 note
+			// (string 4) with the open G blocking any barre. Show the low-E as a thumb
+			// wrap rather than asking finger 1 to bridge the gap.
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels.filter((l) => l === 'T').length).toBe(1);
+
+			// Finger-per-fret: fret 10 sits 2 frets above the anchor → natural fingers
+			// are ring (3) and pinky (4). Finger 2 stays idle.
+			const fingers = labels.filter((l) => l !== 'T');
+			expect(new Set(fingers)).toEqual(new Set(['1', '3', '4']));
+			expect(fingers).not.toContain('2');
+		});
+
+		it('skips finger 2 when there is a 2-fret gap from anchor (575558)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '575558',
+					notes: ['A', 'E', 'G', 'C', 'E', 'C'],
+					rootNote: 'A',
+				},
+			});
+
+			// Anchor barre at fret 5. Fret 7 sits 2 frets above → natural finger 3.
+			// Fret 8 sits 3 frets above → natural finger 4. Middle finger doesn't get
+			// crammed against the barre; finger 2 is skipped entirely.
+			expect(getBarreLines(container).length).toBe(1);
+
+			const fingers = getFingerNumbers(container);
+			expect(fingers.length).toBe(6);
+			expect(fingers.filter((n) => n === '1').length).toBe(4); // barre across 4 strings
+			expect(fingers.filter((n) => n === '3').length).toBe(1);
+			expect(fingers.filter((n) => n === '4').length).toBe(1);
+			expect(fingers).not.toContain('2');
+		});
+
+		it('mini-barres adjacent strings inside a thumb group when the anchor would have 3+ fingers (464404)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '464404',
+					notes: ['G#', 'C#', 'F#', 'B', 'C#'],
+					rootNote: 'C#',
+				},
+			});
+
+			// Fret 4 [0, 2, 3, 5]: thumb on low-E, strings 2 and 3 adjacent → mini-barre.
+			// Without the anchor-force rule, the chord would put fingers 1, 2, 3 in a row
+			// at fret 4 alongside the thumb. The mini-barre keeps it to thumb + one barre
+			// + one single finger at fret 4. Expected fingering: T-3-1-1-0-2.
+			expect(getBarreLines(container).length).toBe(1);
+
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels.filter((l) => l === 'T').length).toBe(1);
+			expect(labels.filter((l) => l === '1').length).toBe(2); // mini-barre on strings 2-3
+			expect(labels.filter((l) => l === '4').length).toBe(0); // only 3 regular fingers needed
+			expect(new Set(labels)).toEqual(new Set(['T', '1', '2', '3']));
+		});
+
+		it('mini-barres adjacent same-fret strings inside a partition-blocked group (424402)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '424402',
+					notes: ['C#', 'B', 'E', 'G#', 'B'],
+					rootNote: 'E',
+				},
+			});
+
+			// Fret 4 has strings 0, 2, 3; string 1 at fret 2 blocks any full-group barre.
+			// But strings 2 and 3 are adjacent and same-fret — they partition into a
+			// mini-barre that finger 4 covers, instead of duplicating finger 4 with no
+			// barre line. Expected fingering: 314402 with a barre on strings 2..3.
+			expect(getBarreLines(container).length).toBe(1);
+
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels.length).toBe(5);
+			expect(labels.filter((l) => l === '4').length).toBe(2); // mini-barre on 2-3
+			expect(new Set(labels)).toEqual(new Set(['1', '2', '3', '4']));
+		});
+
+		it('partitions same-fret strings around a blocker without duplicating fingers (424404)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '424404',
+					notes: ['C#', 'B', 'E', 'G#', 'C#'],
+					rootNote: 'E',
+				},
+			});
+
+			// Fret 4 has strings 0, 2, 3, 5 with string 1 at fret 2 blocking. Partition
+			// yields {0}, {2,3}, {5}. The mini-barre on {2,3} keeps total at 4 fingers
+			// (1 on fret 2, 2 on string 0, 3 on the mini-barre, 4 on string 5) — no
+			// duplicate finger 4.
+			expect(getBarreLines(container).length).toBe(1);
+
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels.length).toBe(5);
+			// finger 3 appears twice (mini-barre on strings 2-3); every other finger once.
+			expect(labels.filter((l) => l === '3').length).toBe(2);
+			expect(labels.filter((l) => l === '4').length).toBe(1);
+			expect(new Set(labels)).toEqual(new Set(['1', '2', '3', '4']));
+		});
+
+		it('does not invoke thumb when low-E is in a feasible barre (133211)', () => {
+			const { container } = render(ChordDiagram, {
+				props: {
+					tab: '133211',
+					notes: ['F', 'C', 'F', 'A', 'C', 'F'],
+					rootNote: 'F',
+				},
+			});
+
+			const labels = Array.from(container.querySelectorAll('text'))
+				.map((t) => t.textContent?.trim() ?? '')
+				.filter((s) => /^[1-4T]$/.test(s));
+			expect(labels).not.toContain('T');
 		});
 	});
 });
