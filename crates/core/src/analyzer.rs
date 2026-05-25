@@ -39,7 +39,7 @@ pub fn analyze_fingering<I: Instrument>(fingering: &Fingering, instrument: &I) -
 		}
 	}
 
-	matches.sort_by(|a, b| b.score.cmp(&a.score));
+	matches.sort_by_key(|s| std::cmp::Reverse(s.score));
 	deduplicate_matches(matches)
 }
 

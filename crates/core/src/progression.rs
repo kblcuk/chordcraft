@@ -108,7 +108,7 @@ pub fn generate_progression<I: Instrument>(
 		beam_search_progression(chord_names, &candidates, beam_width, instrument, options);
 
 	let mut result: Vec<ProgressionSequence> = sequences;
-	result.sort_by(|a, b| b.total_score.cmp(&a.total_score));
+	result.sort_by_key(|s| std::cmp::Reverse(s.total_score));
 	result.truncate(options.limit);
 	result
 }
@@ -175,7 +175,7 @@ fn beam_search_progression<I: Instrument>(
 		}
 
 		// Prune to beam width: keep top-K by total score
-		next_beam.sort_by(|a, b| b.total_score.cmp(&a.total_score));
+		next_beam.sort_by_key(|c| std::cmp::Reverse(c.total_score));
 		next_beam.truncate(beam_width);
 		beam = next_beam;
 

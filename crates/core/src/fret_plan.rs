@@ -79,12 +79,7 @@ impl FretPlan {
 /// A barre across `[from, to]` at `fret` is feasible iff every string in that
 /// range is either missing, muted, or fretted at-or-above `fret`. Open strings
 /// (fret 0) and strings fretted below `fret` block the barre.
-pub fn is_continuous_barre(
-	strings: &[StringState],
-	fret: u8,
-	from: usize,
-	to: usize,
-) -> bool {
+pub fn is_continuous_barre(strings: &[StringState], fret: u8, from: usize, to: usize) -> bool {
 	(from..=to).all(|s| match strings.get(s) {
 		None => true,
 		Some(StringState::Muted) => true,
@@ -94,11 +89,7 @@ pub fn is_continuous_barre(
 
 /// Greedy left-to-right partition of strings at one fret into the largest
 /// contiguous spans each barre-able by a single finger.
-pub fn partition_for_barre(
-	strings: &[StringState],
-	fret: u8,
-	group: &[usize],
-) -> Vec<Vec<usize>> {
+pub fn partition_for_barre(strings: &[StringState], fret: u8, group: &[usize]) -> Vec<Vec<usize>> {
 	if group.is_empty() {
 		return Vec::new();
 	}
@@ -146,8 +137,8 @@ impl Fingering {
 			group_strings.sort_unstable();
 			let bottom = group_strings[0];
 			let top = *group_strings.last().unwrap();
-			let full_barre_ok = group_strings.len() >= 2
-				&& is_continuous_barre(strings, *fret, bottom, top);
+			let full_barre_ok =
+				group_strings.len() >= 2 && is_continuous_barre(strings, *fret, bottom, top);
 
 			let thumb_string = if !full_barre_ok
 				&& *fret == anchor_fret
@@ -157,10 +148,7 @@ impl Fingering {
 				if bottom == 0 {
 					Some(0)
 				} else if bottom == 1 {
-					let low_e_out = matches!(
-						strings.first(),
-						None | Some(StringState::Muted)
-					);
+					let low_e_out = matches!(strings.first(), None | Some(StringState::Muted));
 					if low_e_out { Some(1) } else { None }
 				} else {
 					None
@@ -222,9 +210,7 @@ impl Fingering {
 			if top == n_strings - 1 {
 				return true;
 			}
-			(top + 1..n_strings).all(|s| {
-				matches!(strings.get(s), None | Some(StringState::Muted))
-			})
+			(top + 1..n_strings).all(|s| matches!(strings.get(s), None | Some(StringState::Muted)))
 		};
 
 		for g in groups.iter_mut() {
@@ -250,8 +236,7 @@ impl Fingering {
 			}
 			let next = groups.iter_mut().find(|g| {
 				g.fret == anchor_fret
-					&& !g.is_barre
-					&& g.thumb_string.is_none()
+					&& !g.is_barre && g.thumb_string.is_none()
 					&& g.strings.len() >= 2
 			});
 			match next {
@@ -266,9 +251,9 @@ impl Fingering {
 			if total <= max_fingers as usize {
 				break;
 			}
-			let next = groups.iter_mut().find(|g| {
-				!g.is_barre && g.thumb_string.is_none() && g.strings.len() >= 2
-			});
+			let next = groups
+				.iter_mut()
+				.find(|g| !g.is_barre && g.thumb_string.is_none() && g.strings.len() >= 2);
 			match next {
 				Some(g) => g.is_barre = true,
 				None => break,
@@ -288,7 +273,12 @@ mod tests {
 	}
 
 	fn group(fret: u8, strings: Vec<usize>, is_barre: bool, thumb: Option<usize>) -> FretGroup {
-		FretGroup { fret, strings, is_barre, thumb_string: thumb }
+		FretGroup {
+			fret,
+			strings,
+			is_barre,
+			thumb_string: thumb,
+		}
 	}
 
 	#[test]
@@ -329,12 +319,17 @@ mod tests {
 		// fret 4 would otherwise have thumb + 3 fingers.
 		let p = plan("464404");
 		// Thumb sub-group on string 0.
-		assert!(p.groups.iter().any(|g| g.thumb_string == Some(0) && g.strings == [0]));
+		assert!(
+			p.groups
+				.iter()
+				.any(|g| g.thumb_string == Some(0) && g.strings == [0])
+		);
 		// Mini-barre on strings 2..=3 at fret 4.
-		assert!(p
-			.groups
-			.iter()
-			.any(|g| g.fret == 4 && g.strings == [2, 3] && g.is_barre));
+		assert!(
+			p.groups
+				.iter()
+				.any(|g| g.fret == 4 && g.strings == [2, 3] && g.is_barre)
+		);
 		assert_eq!(p.total_fingers(), 3);
 	}
 
@@ -344,10 +339,11 @@ mod tests {
 		// must produce {0} + mini-barre {2,3}.
 		let p = plan("424402");
 		assert!(p.groups.iter().any(|g| g.fret == 4 && g.strings == [0]));
-		assert!(p
-			.groups
-			.iter()
-			.any(|g| g.fret == 4 && g.strings == [2, 3] && g.is_barre));
+		assert!(
+			p.groups
+				.iter()
+				.any(|g| g.fret == 4 && g.strings == [2, 3] && g.is_barre)
+		);
 		assert_eq!(p.total_fingers(), 4);
 	}
 
@@ -363,7 +359,11 @@ mod tests {
 	#[test]
 	fn open_chord_x32010_no_barres_no_thumb() {
 		let p = plan("x32010");
-		assert!(p.groups.iter().all(|g| !g.is_barre && g.thumb_string.is_none()));
+		assert!(
+			p.groups
+				.iter()
+				.all(|g| !g.is_barre && g.thumb_string.is_none())
+		);
 		assert_eq!(p.total_fingers(), 3);
 	}
 

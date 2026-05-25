@@ -149,7 +149,7 @@ pub fn generate_fingerings<I: Instrument>(
 		})
 		.collect();
 
-	scored.sort_by(|a, b| b.score.cmp(&a.score));
+	scored.sort_by_key(|s| std::cmp::Reverse(s.score));
 	scored = deduplicate_fingerings(scored);
 	scored.truncate(options.limit);
 

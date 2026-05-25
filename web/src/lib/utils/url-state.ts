@@ -126,7 +126,8 @@ function parseInstrument(params: URLSearchParams): Instrument {
 
 function parseVoicing(params: URLSearchParams): Voicing {
 	const value = params.get('voicing');
-	if (value === 'core' || value === 'full' || value === 'jazzy' || value === 'incomplete') return value;
+	if (value === 'core' || value === 'full' || value === 'jazzy' || value === 'incomplete')
+		return value;
 	return 'all';
 }
 

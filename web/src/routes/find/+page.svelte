@@ -80,7 +80,7 @@
 		error = '';
 
 		try {
-			const voicingType = voicing === 'all' ? undefined : voicing;
+			const voicingType = 'all' === voicing || 'incomplete' === voicing ? undefined : voicing;
 			results = await findFingerings(chord.trim(), instrument, {
 				limit,
 				capo,
