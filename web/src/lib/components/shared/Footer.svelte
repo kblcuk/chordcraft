@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Github from '@lucide/svelte/icons/github';
+	import Code2 from '@lucide/svelte/icons/code-2';
 	import Music4 from '@lucide/svelte/icons/music-4';
 	import { PUBLIC_BUILD_VERSION } from '$env/static/public';
 	import InstallButton from '$lib/components/shared/InstallButton.svelte';
@@ -23,8 +23,8 @@
 					href="https://codeberg.org/kblcuk/chordcraft"
 					class="group flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
 				>
-					<Github class="h-4 w-4 transition-transform group-hover:scale-110" />
-					<span>View on GitHub</span>
+					<Code2 class="h-4 w-4 transition-transform group-hover:scale-110" />
+					<span>View on Codeberg</span>
 				</a>
 				<InstallButton />
 			</div>
