@@ -93,7 +93,7 @@ on:
     branches: [main]
 ```
 
-And update each job's `if:` condition from:
+And update the `if:` condition on the three non-deploy jobs (`rust-checks`, `web-checks`, `build`) from:
 
 ```yaml
 if: github.event_name == 'push' || github.event.review.state == 'approved'
