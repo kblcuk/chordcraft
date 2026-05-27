@@ -1,5 +1,7 @@
 # ChordCraft
 
+[![CI](https://codeberg.org/kblcuk/chordcraft/badges/workflows/ci.yml/badge.svg)](https://codeberg.org/kblcuk/chordcraft/actions)
+
 A multi-platform tool for bidirectional chord-fingering conversion, supporting guitar and other stringed instruments.
 
 ## Features
@@ -20,7 +22,7 @@ This project uses [mise-en-place](https://mise.jdx.dev/) as dependency and task 
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/chordcraft.git
+git clone https://codeberg.org/kblcuk/chordcraft.git
 cd chordcraft
 
 # Install tools (Rust, Bun, wasm-pack)

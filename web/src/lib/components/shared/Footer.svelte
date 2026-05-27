@@ -20,7 +20,7 @@
 			<!-- Links & Actions -->
 			<div class="flex items-center gap-6">
 				<a
-					href="https://github.com/kblcuk/chordcraft"
+					href="https://codeberg.org/kblcuk/chordcraft"
 					class="group flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
 				>
 					<Github class="h-4 w-4 transition-transform group-hover:scale-110" />

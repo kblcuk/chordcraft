@@ -159,7 +159,7 @@ npx wrangler pages deploy web/build --project-name=chordcraft --branch="${usage_
 # ============================================================================
 
 [tasks.ci]
-description = "Run all CI checks and build (like GitHub Actions)"
+description = "Run all CI checks and build (like Forgejo Actions)"
 run = [{ tasks = ["rust:checks", "web:checks"] }, { task = "build" }]
 
 [tasks."ci:quick"]

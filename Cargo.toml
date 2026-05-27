@@ -12,7 +12,7 @@ edition = "2024"
 authors = ["ChordCraft Contributors"]
 license = "AGPL-3.0-or-later"
 license-file = "LICENSE"
-repository = "https://github.com/kblcuk/chordcraft"
+repository = "https://codeberg.org/kblcuk/chordcraft"
 
 [workspace.dependencies]
 # Shared dependencies that multiple crates might use
