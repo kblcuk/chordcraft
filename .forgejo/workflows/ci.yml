@@ -15,7 +15,7 @@ jobs:
     if: github.event_name == 'push' || github.event.review.state == 'approved'
     runs-on: debian
     container:
-      image: debian:bookworm-slim
+      image: node:lts-bookworm-slim
     steps:
       - name: Install system packages
         run: |
@@ -57,7 +57,7 @@ jobs:
     if: github.event_name == 'push' || github.event.review.state == 'approved'
     runs-on: debian
     container:
-      image: debian:bookworm-slim
+      image: node:lts-bookworm-slim
     steps:
       - name: Install system packages
         run: |
@@ -106,7 +106,7 @@ jobs:
     if: github.event_name == 'push' || github.event.review.state == 'approved'
     runs-on: debian
     container:
-      image: debian:bookworm-slim
+      image: node:lts-bookworm-slim
     steps:
       - name: Install system packages
         run: |
@@ -162,7 +162,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: debian
     container:
-      image: debian:bookworm-slim
+      image: node:lts-bookworm-slim
     steps:
       - name: Install system packages
         run: |
