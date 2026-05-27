@@ -1,0 +1,201 @@
+name: CI
+
+on:
+  pull_request_review:
+    types: [submitted]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-checks:
+    if: github.event_name == 'push' || github.event.review.state == 'approved'
+    runs-on: debian
+    container:
+      image: debian:bookworm-slim
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            curl git ca-certificates unzip \
+            build-essential pkg-config libssl-dev > /dev/null
+
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Cache mise installs
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: ~/.local/share/mise
+          key: mise-${{ hashFiles('mise.toml') }}
+
+      - name: Install mise
+        run: |
+          curl https://mise.run | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Install toolchain
+        run: mise install
+
+      - name: Cache cargo
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Run Rust checks
+        run: mise run rust:checks
+
+  web-checks:
+    if: github.event_name == 'push' || github.event.review.state == 'approved'
+    runs-on: debian
+    container:
+      image: debian:bookworm-slim
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            curl git ca-certificates unzip \
+            build-essential pkg-config libssl-dev > /dev/null
+
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Cache mise installs
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: ~/.local/share/mise
+          key: mise-${{ hashFiles('mise.toml') }}
+
+      - name: Install mise
+        run: |
+          curl https://mise.run | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Install toolchain
+        run: mise install
+
+      - name: Cache cargo
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Cache web/node_modules
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: web/node_modules
+          key: node-modules-${{ hashFiles('bun.lock') }}
+
+      - name: Run web checks
+        run: mise run web:checks
+
+  build:
+    needs: [rust-checks, web-checks]
+    if: github.event_name == 'push' || github.event.review.state == 'approved'
+    runs-on: debian
+    container:
+      image: debian:bookworm-slim
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            curl git ca-certificates unzip \
+            build-essential pkg-config libssl-dev > /dev/null
+
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Cache mise installs
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: ~/.local/share/mise
+          key: mise-${{ hashFiles('mise.toml') }}
+
+      - name: Install mise
+        run: |
+          curl https://mise.run | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Install toolchain
+        run: mise install
+
+      - name: Cache cargo
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Cache web/node_modules
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: web/node_modules
+          key: node-modules-${{ hashFiles('bun.lock') }}
+
+      - name: Build
+        run: mise run build
+
+      - name: Upload build artifact
+        uses: https://code.forgejo.org/actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: web/build
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: debian
+    container:
+      image: debian:bookworm-slim
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            curl git ca-certificates unzip \
+            build-essential pkg-config libssl-dev > /dev/null
+
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Cache mise installs
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: ~/.local/share/mise
+          key: mise-${{ hashFiles('mise.toml') }}
+
+      - name: Install mise
+        run: |
+          curl https://mise.run | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Install toolchain
+        run: mise install
+
+      - name: Download build artifact
+        uses: https://code.forgejo.org/actions/download-artifact@v4
+        with:
+          name: web-build
+          path: web/build
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: mise run deploy main
