@@ -27,6 +27,12 @@ Steps to complete the move from `github.com/kblcuk/chordcraft` to `codeberg.org/
 
 ## Cutover
 
+- [ ] Verify local `main` contains all migration prep commits (`.forgejo/workflows/ci.yml`, `.forgejo/workflows/renovate.yml`, `MIGRATION.md`, plus the metadata updates). Quick check:
+  ```bash
+  ls .forgejo/workflows/ MIGRATION.md
+  git log main --oneline | head -10
+  ```
+
 - [ ] Add the Codeberg remote:
   ```bash
   git remote add codeberg ssh://git@codeberg.org/kblcuk/chordcraft.git
