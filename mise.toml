@@ -95,14 +95,14 @@ dir = "web"
 [tasks."web:checks"]
 description = "Run all web checks (type, lint, format, test)"
 run = [
-	{ task = "web:install" },
-	{ task = "web:sync" },
-	{ tasks = [
-		"web:check",
-		"web:lint",
-		"web:format-check",
-	] },
-	{ task = "web:test" },
+  { task = "web:install" },
+  { task = "web:sync" },
+  { tasks = [
+    "web:check",
+    "web:lint",
+    "web:format-check",
+  ] },
+  { task = "web:test" },
 ]
 
 [tasks."web:dev"]
@@ -117,8 +117,8 @@ dir = "web"
 [tasks."web:build"]
 description = "Build web app for production"
 run = [
-	{ task = "web:sync" },
-	'PUBLIC_BUILD_VERSION="${PUBLIC_BUILD_VERSION:-$(git rev-parse --short HEAD)}" bun run build',
+  { task = "web:sync" },
+  'PUBLIC_BUILD_VERSION="${PUBLIC_BUILD_VERSION:-$(git rev-parse --short HEAD)}" bun run build',
 ]
 dir = "web"
 depends = "web:install"
@@ -126,9 +126,9 @@ depends = "web:install"
 [tasks.build]
 description = "Build WASM and web app"
 run = [
-	{ task = "wasm:build" },
-	{ task = "web:install" },
-	{ task = "web:build" },
+  { task = "wasm:build" },
+  { task = "web:install" },
+  { task = "web:build" },
 ]
 
 # ============================================================================
@@ -165,11 +165,11 @@ run = [{ tasks = ["rust:checks", "web:checks"] }, { task = "build" }]
 [tasks."ci:quick"]
 description = "Run quick checks without tests"
 run = [
-	{ tasks = [
-		"rust:fmt-check",
-		"rust:clippy",
-		"web:check",
-		"web:lint",
-		"web:format-check",
-	] },
+  { tasks = [
+    "rust:fmt-check",
+    "rust:clippy",
+    "web:check",
+    "web:lint",
+    "web:format-check",
+  ] },
 ]
