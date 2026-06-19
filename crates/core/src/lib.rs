@@ -22,6 +22,7 @@
 
 pub mod analyzer;
 pub mod chord;
+pub mod diagram;
 pub mod fingering;
 pub mod fret_plan;
 pub mod generator;

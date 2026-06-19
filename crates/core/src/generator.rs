@@ -410,25 +410,9 @@ fn deduplicate_fingerings(mut fingerings: Vec<ScoredFingering>) -> Vec<ScoredFin
 
 pub fn format_fingering_diagram<I: Instrument>(scored: &ScoredFingering, instrument: &I) -> String {
 	let fingering = &scored.fingering;
-	let strings = fingering.strings();
 	let string_names = instrument.string_names();
 
-	let mut lines = Vec::new();
-
-	for (i, state) in strings.iter().enumerate().rev() {
-		let name = if i < string_names.len() {
-			&string_names[i]
-		} else {
-			"?"
-		};
-
-		let fret_str = match state {
-			StringState::Muted => "x".to_string(),
-			StringState::Fretted(f) => format!("{f}"),
-		};
-
-		lines.push(format!("{name}|---{fret_str}---"));
-	}
+	let mut lines = crate::diagram::fret_grid(fingering.strings(), &string_names);
 
 	lines.push(String::new());
 	lines.push(format!(
@@ -556,7 +540,7 @@ mod tests {
 		assert!(!fingerings.is_empty());
 
 		let diagram = format_fingering_diagram(&fingerings[0], &guitar);
-		assert!(diagram.contains("|---"));
+		assert!(diagram.contains('│'));
 		assert!(diagram.contains("Score:"));
 	}
 

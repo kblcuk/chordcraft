@@ -254,22 +254,26 @@ chordcraft progression "Emaj7 D Bm Cmaj7" --limit 5 --max-distance 3
 
 **Output format**:
 
+Fingerings are drawn as a rotated chord diagram (nut on the left, thinnest
+string on top). Fretted cells show the actual fret number rather than a dot, so
+it's clear where to fret. Open strings are marked `○`, muted strings `✕`, and a
+`Nfr` label appears when the voicing sits above the 4th fret.
+
 ```
-Abm7 fingerings (top 5):
+Fingerings for Abm7 [Guitar] (showing 5 of 12 found)
 
-1. [Playability: 8/10, Position: Fret 4, Voicing: Full]
-   e|---4---
-   B|---4---
-   G|---4---
-   D|---5---
-   A|---6---
-   E|---4---
-   Notes: Ab Eb Gb Cb (Db)
+1. 465444
+       4fr
+e   │─4─│───│───│───│
+B   │─4─│───│───│───│
+G   │─4─│───│───│───│
+D   │───│─5─│───│───│
+A   │───│───│─6─│───│
+E   │─4─│───│───│───│
 
-2. [Playability: 6/10, Position: Fret 11, Voicing: Core]
-   ...
-
-Show more? (y/n)
+Score: 194 | Position: Fret 4 | Voicing: Full
+Root in bass: Yes
+Notes: Ab, Cb, Eb, Gb
 ```
 
 ### Phase 5: Chord Progressions ✓ COMPLETE
@@ -462,48 +466,52 @@ Total Score: 285 | Avg Transition: 95.0
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 [1] Emaj7 - Fret 4
-e|---4---
-B|---5---
-G|---4---
-D|---6---
-A|---7---
-E|---x---
+       4fr
+e   │─4─│───│───│───│
+B   │───│─5─│───│───│
+G   │─4─│───│───│───│
+D   │───│───│─6─│───│
+A   │───│───│───│─7─│
+E ✕ │───│───│───│───│
 Score: 85 | Voicing: Full | Notes: E, G#, B, D#
 
   ↓ Transition Score: 92
     Movements: 2 fingers | Anchors: 1 | Distance: 2 frets
 
 [2] D - Fret 5
-e|---5---
-B|---7---
-G|---7---
-D|---7---
-A|---5---
-E|---x---
+       5fr
+e   │─5─│───│───│───│
+B   │───│───│─7─│───│
+G   │───│───│─7─│───│
+D   │───│───│─7─│───│
+A   │─5─│───│───│───│
+E ✕ │───│───│───│───│
 Score: 78 | Voicing: Full | Notes: D, F#, A
 
   ↓ Transition Score: 88
     Movements: 3 fingers | Anchors: 0 | Distance: 2 frets
 
 [3] Bm - Fret 7
-e|---7---
-B|---7---
-G|---7---
-D|---9---
-A|---9---
-E|---7---
+       7fr
+e   │─7─│───│───│───│
+B   │─7─│───│───│───│
+G   │─7─│───│───│───│
+D   │───│───│─9─│───│
+A   │───│───│─9─│───│
+E   │─7─│───│───│───│
 Score: 81 | Voicing: Full | Notes: B, D, F#
 
   ↓ Transition Score: 105
     Movements: 1 finger | Anchors: 2 | Distance: 1 fret
 
 [4] Cmaj7 - Fret 8
-e|---8---
-B|---8---
-G|---9---
-D|---9---
-A|---10--
-E|---8---
+       8fr
+e   │─8─│───│───│───│
+B   │─8─│───│───│───│
+G   │───│─9─│───│───│
+D   │───│─9─│───│───│
+A   │───│───│10─│───│
+E   │─8─│───│───│───│
 Score: 79 | Voicing: Core | Notes: C, E, G, B
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
